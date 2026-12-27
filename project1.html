@@ -32,6 +32,10 @@
   .page { padding:70px 0 80px; max-width:680px; }
   .page h1 { font-size:clamp(2rem,6vw,3rem); }
   @media (max-width:560px) { .project { flex-direction:column; align-items:stretch; } .thumb { flex-basis:auto; width:100%; height:150px; } }
+  .page h2 { margin:64px 0 18px; }
+  .page p { margin:0 0 18px; }
+  .page img { display:block; margin:28px 0; height:auto; }
+  .page table { margin:12px 0; }
 </style>
 </head>
 <body>
@@ -74,18 +78,19 @@
     <p>Each dot is one day. Above the dashed line, the plant was warmer than the control.</p>
     <img src="heat_by_month.png" alt="Box plots of plant minus control temperature by month" style="width:100%;border-radius:12px">
     <h2>What this doesn’t show</h2>
-    <p>The warmth is not necessarily industrial heat, since materials and roofs also warm differently in the sun. Results also depend on how I drew the plant and where i drew the control areas. Surface heat is also not always a measure of the level of production.</p>
+    <p>The warmth is not necessarily industrial heat, since materials and roofs also warm differently in the sun. Results also depend on how I drew the plant and where I drew the control areas. Surface heat is also not always a measure of the level of production.</p>
     <h2>Where this could go</h2>
     <p>With more accurate, more frequent data and more time, I could try to build a system that watches a factory and predicts its operating status. If those predictions proved reliable against reported production, they might give an early view of production numbers before they are disclosed, which could be useful in investment decisions.</p>
     <p>This is an idea, not something shown here. It would need higher resolution thermal data, many more observations, known shutdowns to test against and a check that the signal actually predicts reported figures.</p>
-    
+    <h2>Download the data</h2>
+    <p>The observations for both sites, one row per image. Temperatures are in kelvin, and the columns ending in _n are pixel counts.</p>
+    <p><a href="factory_heat.csv" download style="color:var(--accent)">Download factory_heat.csv</a></p>
   </main>
 
   <footer id="contact">
     <h2>Contact</h2>
     <a href="mailto:AntonJohansson200x@gmail.com">AntonJohansson200x@gmail.com</a>
     <a href="https://www.linkedin.com/in/anton-leonard-johansson/">LinkedIn</a>
-    <a href="https://github.com/AntonStats">GitHub</a>
   </footer>
 </div>
 </body>
