@@ -45,7 +45,7 @@
     <h1>Can a satellite detect factory heat?</h1>
     <p>Is a production area noticeably warmer than a comparable control area? I tested this with free satellite data for the Cementa cement plant in Slite and the Preem refinery in Lysekil, 2021 to 2026.</p>
     <h2>Method</h2>
-    <p>I used Landsat 8 and 9 surface temperatures in Google Earth Engine and removed cloud, snow and water. For each plant I measured how much warmer it was than its surroundings, and subtracted the same measure for a control area. The analysis is done in R, using monthly averages. I had AI help with the code.</p>
+    <p>I used Landsat 8 and 9 surface temperatures in Google Earth Engine and removed cloud, snow and water. For each plant I measured how much warmer it was than its surroundings, and subtracted the same measure for a control area. The analysis is done in R, using monthly averages.</p>
     <h2>How I drew the areas</h2>
     <img src="cementmet.jpg" alt="Satellite view of Slite with the cement production area marked in yellow and the control area, another industrial area to the north, in blue" style="width:100%;max-width:445px;border-radius:12px">
     <p>The cement site in Slite. Yellow is the production area and blue is the control, another industrial area. Imagery © Google.</p>
@@ -74,13 +74,11 @@
     <p>Each dot is one day. Above the dashed line, the plant was warmer than the control.</p>
     <img src="heat_by_month.png" alt="Box plots of plant minus control temperature by month" style="width:100%;border-radius:12px">
     <h2>What this doesn’t show</h2>
-    <p>The warmth is not necessarily industrial heat, since materials and roofs also warm differently in the sun. Results depend on how I drew the plant and control areas. Surface heat is not a measure of production.</p>
+    <p>The warmth is not necessarily industrial heat, since materials and roofs also warm differently in the sun. Results also depend on how I drew the plant and where i drew the control areas. Surface heat is also not always a measure of the level of production.</p>
     <h2>Where this could go</h2>
     <p>With more accurate, more frequent data and more time, I could try to build a system that watches a factory and predicts its operating status. If those predictions proved reliable against reported production, they might give an early view of production numbers before they are disclosed, which could be useful in investment decisions.</p>
     <p>This is an idea, not something shown here. It would need higher resolution thermal data, many more observations, known shutdowns to test against and a check that the signal actually predicts reported figures.</p>
-    <h2>Next</h2>
-    <p>Test more control areas to see how much the results change.</p>
-    <p><a href="heat_analysis.R" style="color:var(--accent)">Download the R code</a></p>
+    
   </main>
 
   <footer id="contact">
