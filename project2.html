@@ -48,7 +48,8 @@
   <main class="page">
     <h1>Can a simple model predict Allsvenskan?</h1>
     <p>Bookmakers put a price on every football match. I wanted to see how close I could get to those prices with three relatively simple statistical models that only use previous results.</p>
-    <p><strong>In short:</strong> the models did somewhat better than a naive guess, though not clearly so, and the bookmakers remained ahead.</p>
+    <h2>Summary</h2>
+    <p>I built three models in R to predict Allsvenskan matches: Poisson, weighted Poisson and Elo. On 240 matches from 2026, they performed about equally well. The bookmakers scored best, and the improvement over a naive guess was too uncertain to be conclusive.</p>
 
     <h2>Step 1: The data</h2>
     <p>The dataset contains 3,624 Allsvenskan matches from 2012 to November 2026, including final scores and average closing odds, from <a href="https://football-data.co.uk/sweden.php" style="color:var(--accent)">football-data.co.uk</a>. Closing odds are the last odds offered before kickoff.</p>
@@ -199,6 +200,9 @@
 
     <h2>Limitations</h2>
     <p>The evaluation covers one season. The models ignore lineups and the quality of chances. The Poisson models treat the two teams’ goals as independent, and the virtual bets assume that average closing odds were available.</p>
+  <h2>Where this could go</h2>
+    <p>With richer data and more time, I could add information about injuries, lineups and the quality of chances (expected goals), and test the models over several seasons. If a model then matched or beat the bookmakers consistently on matches it had not seen, it could be followed forward in real time to see whether it finds odds that are too high.</p>
+    <p>This is an idea, not something shown here. My current models show no reliable edge, and good results on past matches would not guarantee profit.</p>
   </main>
 
   <footer id="contact">
