@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Second project | Anton</title>
+<title>Predicting Allsvenskan | Anton</title>
 <link href="https://fonts.googleapis.com/css2?family=Sora:wght@400;600;800&display=swap" rel="stylesheet">
 <style>
   :root { --bg:#090d14; --card:#111824; --line:#222d3f; --text:#eef2f8; --mute:#96a3b8; --accent:#6ee7c8; color-scheme:dark; }
@@ -32,6 +32,10 @@
   .page { padding:70px 0 80px; max-width:680px; }
   .page h1 { font-size:clamp(2rem,6vw,3rem); }
   @media (max-width:560px) { .project { flex-direction:column; align-items:stretch; } .thumb { flex-basis:auto; width:100%; height:150px; } }
+  .page h2 { margin:64px 0 18px; }
+  .page p { margin:0 0 18px; }
+  .page img { display:block; margin:28px 0; height:auto; }
+  .page table { margin:12px 0; }
 </style>
 </head>
 <body>
@@ -42,21 +46,165 @@
   </nav>
 
   <main class="page">
-    <h1>Second project</h1>
-    <p>This project is in progress.</p>
-    <h2>The question</h2>
-    <p>What I want to find out.</p>
-    <h2>Data and method</h2>
-    <p>Where the data comes from and how I analyse it.</p>
+    <h1>Can a simple model predict Allsvenskan?</h1>
+    <p>Bookmakers put a price on every football match. I wanted to see how close I could get to those prices with three relatively simple statistical models that only use previous results.</p>
+    <p><strong>In short:</strong> the models did somewhat better than a naive guess, though not clearly so, and the bookmakers remained ahead.</p>
+
+    <h2>Step 1: The data</h2>
+    <p>The dataset contains 3,624 Allsvenskan matches from 2012 to November 2026, including final scores and average closing odds, from <a href="https://football-data.co.uk/sweden.php" style="color:var(--accent)">football-data.co.uk</a>. Closing odds are the last odds offered before kickoff.</p>
+    <p>Home teams averaged 1.56 goals and away teams 1.24. Home wins made up 43% of matches, draws 25% and away wins 32%. Any useful model therefore needs to account for home advantage.</p>
+
+    <h2>Step 2: Do goals follow a Poisson distribution?</h2>
+    <p>The Poisson distribution describes the number of times an event occurs in a fixed period. It has a single parameter, λ (lambda), which is the expected number of events. The probability of exactly k goals is:</p>
+    <p style="background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px 16px;overflow-x:auto;font-family:monospace">P(k) = λ^k × e^(−λ) / k!</p>
+    <p>With λ = 1.56, the probability of a home team scoring no goals is about 21%.</p>
+    <img src="home_goals.png" alt="Observed home goals compared with a Poisson distribution" style="width:100%;border-radius:12px">
+    <p>The observed frequencies (blue) look close to the theoretical ones (orange). A picture is not a test, however, so I also ran a <strong>chi-square goodness-of-fit test</strong>.</p>
+    <p>The null hypothesis is that goals follow a Poisson distribution with one common λ. The test compares observed and expected counts, with 6 or more goals grouped together:</p>
+    <p style="background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px 16px;overflow-x:auto;font-family:monospace">χ² = Σ (observed − expected)² / expected</p>
+    <div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse" border="1" cellpadding="8">
+    <tr><th>Goals</th><th>χ²</th><th>df</th><th>p-value</th></tr>
+    <tr><td>Home</td><td>18.06</td><td>5</td><td>0.003</td></tr>
+    <tr><td>Away</td><td>3.45</td><td>5</td><td>0.63</td></tr>
+    </table></div>
+    <p>For away goals, there is no evidence against the Poisson model (which does not prove it is correct). For home goals, I <strong>reject</strong> it at the 5% level: there are more matches with very few or very many goals than expected. The variance (1.71) is larger than the mean (1.56), while a Poisson distribution has them equal.</p>
+    <p>One likely reason is that a single λ treats all teams as equal. This is what the regression in the next step addresses.</p>
+
+    <h2>Step 3: Model 1, Poisson regression</h2>
+    <p>Rather than using one λ for every match, a Poisson regression estimates it for each team in each match:</p>
+    <p style="background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px 16px;overflow-x:auto;font-family:monospace">log(λ) = baseline + home advantage + attack of scoring team + defensive effect of opponent</p>
+    <p>Every match contributes two observations, one for each team’s goals. Because the model works on a logarithmic scale, the effects multiply. In the 2023–2025 data, playing at home increased expected goals by a factor of about 1.19.</p>
+    <img src="team_strength.png" alt="Estimated attack and defence strength, 2023 to 2025" style="width:100%;border-radius:12px">
+    <p>Zero represents an average team. Teams in the upper right both score frequently and concede little. An attack value of 0.4 means roughly 50% more goals than average, since e^0.4 ≈ 1.49.</p>
+    <p><strong>Checking the fit again:</strong> once each team had its own strengths, the Pearson dispersion statistic for 2023–2025 was about 1.0, which is what a Poisson model expects. This was measured on the same data the model learned from.</p>
+    <p><strong>From goals to probabilities:</strong> the model calculates λ for both teams, then the probability of every scoreline up to 10–10. Multiplying the two probabilities assumes that the teams’ goals are independent. Adding the scorelines gives the probability of a home win, draw or away win.</p>
+    <p><strong>No looking ahead:</strong> before each week of 2026, the model was refitted using only matches from the previous three years. A team without earlier data was treated as average.</p>
+
+    <h2>Step 4: Model 2, weighted Poisson</h2>
+    <p>Squads and form change, so this version gives recent matches more influence. Each match receives a weight based on its age in days:</p>
+    <p style="background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px 16px;overflow-x:auto;font-family:monospace">weight = 0.5 ^ (age / 180)</p>
+    <p>A match played today has a weight of 1, a match from 180 days ago 0.5, and one from a year ago about 0.25. I chose 180 days by comparing several alternatives on the 2025 season.</p>
+
+    <h2>Step 5: Model 3, Elo rating</h2>
+    <p>Elo, originally developed for chess, summarises each team in a single number. Every team starts at 1450 in this version, and the rating is updated after every match.</p>
+    <p><strong>1. Calculate the expected score.</strong> A win counts as 1, a draw as 0.5 and a loss as 0. The home team receives a 60-point bonus:</p>
+    <p style="background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px 16px;overflow-x:auto;font-family:monospace">expected = 1 / (1 + 10^(−(home + 60 − away) / 400))</p>
+    <p><strong>2. Update both ratings.</strong> The change is larger when the result is surprising or the winning margin is large:</p>
+    <p style="background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px 16px;overflow-x:auto;font-family:monospace">change = 20 × (ln(goal difference + 1) + 1) × (result − expected)</p>
+    <p>The home team gains this amount and the away team loses it.</p>
+    <p><strong>Worked example:</strong> two teams are rated 1450. The home team’s expected score is 0.59. It wins 2–0, so the change is 20 × (ln 3 + 1) × (1 − 0.59) ≈ 17. The new ratings are about 1467 and 1433.</p>
+    <p><strong>3. Convert ratings into probabilities.</strong> Elo gives an expected score, not a separate draw probability. A multinomial logistic regression, fitted on 2014–2025, therefore converts the rating difference into probabilities for the three outcomes. I chose the update speed (20) by testing alternatives on 2022–2025.</p>
+
+    <h2>Step 6: Measuring accuracy</h2>
+    <p>Counting correct picks ignores how confident a model was. I used <strong>log loss</strong>, the average of:</p>
+    <p style="background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px 16px;overflow-x:auto;font-family:monospace">−ln(probability given to the actual result)</p>
+    <p>Lower is better. Assigning 50% to what happened costs 0.69, while assigning 20% costs 1.61, so confident mistakes are penalised heavily.</p>
+    <p><strong>The benchmark:</strong> 1 divided by the odds gives an implied probability, but these add up to more than 100% because of the bookmaker’s margin. I rescaled them. For odds of 2.00, 3.50 and 3.80, the result is about 47.7%, 27.2% and 25.1%.</p>
+
     <h2>Results</h2>
-    <p>Graphs and findings will go here.</p>
+    <p>All four were evaluated on the same 240 matches from 2026.</p>
+    <img src="model_comparison.png" alt="Log loss for the three models and the bookmakers" style="width:100%;border-radius:12px">
+    <p>Normal Poisson: 1.051. Elo: 1.053. Weighted Poisson: 1.059. Bookmakers: 1.008.</p>
+    <p>The differences between my models are small and not statistically significant (see the tests below), so I would not call any of them the winner.</p>
+    <p>One possible explanation for the weaker weighted model is the <strong>bias–variance trade-off</strong>. Emphasising recent matches lets a model react faster, but it also relies on less information and can mistake luck for a change in strength.</p>
+    <p>The bookmakers’ advantage is likely due to information my models lack, such as injuries, transfers and expected lineups.</p>
+
+    <h2>Elo ratings halfway through 2026</h2>
+    <p>These are the ratings after 120 of the 240 matches, on 8 August. They include earlier seasons, so they do not simply follow this season’s table. Mjällby, for example, had a high rating with only 17 points from 14 matches.</p>
+    <div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;font-size:.85rem" border="1" cellpadding="8">
+<tr><th>Team</th><th>Elo rating</th><th>Matches in 2026</th><th>Points</th></tr>
+<tr><td>Sirius</td><td>1763</td><td>15</td><td>41</td></tr>
+<tr><td>Hammarby</td><td>1713</td><td>15</td><td>27</td></tr>
+<tr><td>Mjällby</td><td>1701</td><td>14</td><td>17</td></tr>
+<tr><td>Djurgården</td><td>1687</td><td>14</td><td>26</td></tr>
+<tr><td>Malmö FF</td><td>1635</td><td>15</td><td>23</td></tr>
+<tr><td>GAIS</td><td>1616</td><td>15</td><td>20</td></tr>
+<tr><td>AIK</td><td>1592</td><td>16</td><td>25</td></tr>
+<tr><td>Häcken</td><td>1590</td><td>15</td><td>25</td></tr>
+<tr><td>Göteborg</td><td>1543</td><td>15</td><td>16</td></tr>
+<tr><td>Elfsborg</td><td>1535</td><td>15</td><td>21</td></tr>
+<tr><td>Kalmar</td><td>1509</td><td>15</td><td>18</td></tr>
+<tr><td>Västerås SK</td><td>1488</td><td>15</td><td>22</td></tr>
+<tr><td>Brommapojkarna</td><td>1467</td><td>15</td><td>17</td></tr>
+<tr><td>Örgryte</td><td>1434</td><td>16</td><td>13</td></tr>
+<tr><td>Degerfors</td><td>1397</td><td>15</td><td>10</td></tr>
+<tr><td>Halmstad</td><td>1381</td><td>15</td><td>7</td></tr>
+</table></div>
+
+    <h2>What the ratings suggested next</h2>
+    <p>Here are the next eight matches, all of them, using the halfway ratings. Chances are shown as home win / draw / away win, in percent.</p>
+    <div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;font-size:.85rem" border="1" cellpadding="8">
+<tr><th>Match</th><th>Chances (%)</th><th>Result</th><th>Favourite won?</th></tr>
+<tr><td>Mjällby – Elfsborg</td><td>60 / 23 / 17</td><td>0–1</td><td>No</td></tr>
+<tr><td>Halmstad – GAIS</td><td>22 / 25 / 53</td><td>0–2</td><td>Yes</td></tr>
+<tr><td>Göteborg – Kalmar</td><td>47 / 26 / 27</td><td>3–2</td><td>Yes</td></tr>
+<tr><td>Hammarby – Häcken</td><td>56 / 24 / 20</td><td>3–0</td><td>Yes</td></tr>
+<tr><td>Malmö FF – Degerfors</td><td>66 / 21 / 13</td><td>1–2</td><td>No</td></tr>
+<tr><td>Sirius – Brommapojkarna</td><td>71 / 19 / 10</td><td>2–2</td><td>No (draw)</td></tr>
+<tr><td>Västerås SK – Djurgården</td><td>25 / 26 / 50</td><td>1–0</td><td>No</td></tr>
+<tr><td>Elfsborg – Västerås SK</td><td>48 / 26 / 26</td><td>3–0</td><td>Yes</td></tr>
+</table></div>
+    <p>The favourite won four of eight. Malmö FF had a 66% chance against Degerfors and still lost. That does not by itself make the model wrong: a 66% favourite should fail about one time in three. Eight matches are far too few to judge a model.</p>
+
+    <h2>Does a bigger rating gap mean more wins?</h2>
+    <p>Across matches from 2014 to 2026, using each team’s rating before kickoff:</p>
+    <div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;font-size:.85rem" border="1" cellpadding="8">
+<tr><th>Rating gap</th><th>Matches</th><th>Home win</th><th>Draw</th><th>Away win</th></tr>
+<tr><td>Home team lower by more than 100</td><td>908</td><td>27%</td><td>25%</td><td>49%</td></tr>
+<tr><td>Home team lower by 30 to 100</td><td>432</td><td>32%</td><td>29%</td><td>39%</td></tr>
+<tr><td>Within 30 points</td><td>458</td><td>39%</td><td>30%</td><td>31%</td></tr>
+<tr><td>Home team higher by 30 to 100</td><td>428</td><td>51%</td><td>22%</td><td>26%</td></tr>
+<tr><td>Home team higher by more than 100</td><td>914</td><td>64%</td><td>21%</td><td>15%</td></tr>
+</table></div>
+    <p>The share of home wins rises steadily with the home team’s rating advantage. When the ratings are close, the home team still wins more often than the away team.</p>
+
+    <h2>More statistics for 2026</h2>
+    <p><strong>How often was the favourite right?</strong> Elo, updated after every match, picked the correct outcome in 46.7% of the 240 matches, the bookmakers in 50.4%. Always picking a home win would have scored 41.7%.</p>
+    <p><strong>Is the difference real?</strong> I resampled the matches 20,000 times (a bootstrap) to get 95% confidence intervals for differences in log loss:</p>
+    <div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;font-size:.85rem" border="1" cellpadding="8">
+<tr><th>Comparison</th><th>Difference</th><th>95% interval</th></tr>
+<tr><td>Elo minus bookmakers</td><td>0.046</td><td>0.017 to 0.074</td></tr>
+<tr><td>Naive guess minus Elo</td><td>0.024</td><td>−0.023 to 0.070</td></tr>
+</table></div>
+    <p>The first interval is above zero, so the bookmakers were clearly better than Elo. The second includes zero, so with one season I cannot show that Elo beats the naive guess. The bootstrap treats matches as independent.</p>
+
+    <h2>Significance tests</h2>
+    <p><strong>Log loss, paired t-tests.</strong> All methods predicted the same 240 matches, so I tested the difference match by match. The null hypothesis is that the mean difference is zero. With ten comparisons, some could look significant by chance, so I adjusted the p-values with the Holm method. The difference is the first method’s log loss minus the second’s.</p>
+    <div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;font-size:.85rem" border="1" cellpadding="8">
+<tr><th>Comparison</th><th>Difference</th><th>p</th><th>Adjusted p</th><th>Significant at 5%?</th></tr>
+<tr><td>Weighted vs bookmakers</td><td>0.051</td><td>0.002</td><td>0.019</td><td>Yes</td></tr>
+<tr><td>Elo vs bookmakers</td><td>0.046</td><td>0.002</td><td>0.019</td><td>Yes</td></tr>
+<tr><td>Naive vs bookmakers</td><td>0.070</td><td>0.006</td><td>0.045</td><td>Yes</td></tr>
+<tr><td>Normal vs bookmakers</td><td>0.043</td><td>0.025</td><td>0.17</td><td>No</td></tr>
+<tr><td>Naive vs Normal</td><td>0.027</td><td>0.29</td><td>1.00</td><td>No</td></tr>
+<tr><td>Naive vs Elo</td><td>0.024</td><td>0.30</td><td>1.00</td><td>No</td></tr>
+<tr><td>Naive vs Weighted</td><td>0.019</td><td>0.51</td><td>1.00</td><td>No</td></tr>
+<tr><td>Weighted vs Normal</td><td>0.008</td><td>0.52</td><td>1.00</td><td>No</td></tr>
+<tr><td>Weighted vs Elo</td><td>0.006</td><td>0.69</td><td>1.00</td><td>No</td></tr>
+<tr><td>Elo vs Normal</td><td>0.003</td><td>0.87</td><td>1.00</td><td>No</td></tr>
+</table></div>
+    <p>Weighted Poisson and Elo were significantly worse than the bookmakers. Normal Poisson was also behind, but that result does not survive the adjustment. This does not show that it is as good as the bookmakers.</p>
+    <p><strong>Wilcoxon signed-rank test.</strong> As a check that does not assume normality, it found all three models different from both the bookmakers and the naive guess (p below 0.05, unadjusted), but no differences between the models. It asks a slightly different question from the t-test, about the typical difference rather than the mean, so I treat the mean-based result as the main one.</p>
+    <p><strong>McNemar’s test on correct picks.</strong> Compared with the bookmakers: Normal p = 0.74, Weighted p = 0.25, Elo p = 0.11. There is no significant difference in how often the favourite was right.</p>
+    <p><strong>Home advantage.</strong> A paired t-test on 3,624 matches shows that home teams score 0.32 more goals on average (p &lt; 0.001).</p>
+    <p><strong>Are home and away goals independent?</strong> Not quite. Their Spearman correlation is −0.075 (p &lt; 0.001). The link is weak, and differences in team strength may explain part of it, but it is a caveat for the Poisson models.</p>
+    <p><strong>Rating gap and result.</strong> A chi-square test of independence on the 2014–2026 table gives χ² = 360, df = 8, p &lt; 0.001: the result is clearly related to the rating gap.</p>
+    <p>These tests treat matches as independent, which is a simplification because the same teams appear many times.</p>
+
+    <h2>An earlier test: virtual betting</h2>
+    <p>My first version was a Poisson model that stopped learning after 2025. On 210 matches in 2026, it achieved a log loss of 1.053, compared with 1.078 for a naive guess and 1.002 for the bookmakers.</p>
+    <p>I then simulated a 1-unit bet whenever the model’s probability × odds exceeded 1.05, choosing at most one outcome per match.</p>
+    <img src="virtual_bankroll.png" alt="Virtual bankroll during 2026, ending close to zero" style="width:100%;border-radius:12px">
+    <p>After 163 bets the result was −0.4 units, after falling to about −28 along the way. A few wins at long odds drove much of the recovery, so this is no evidence of a profitable strategy. No real money was involved.</p>
+
+    <h2>Limitations</h2>
+    <p>The evaluation covers one season. The models ignore lineups and the quality of chances. The Poisson models treat the two teams’ goals as independent, and the virtual bets assume that average closing odds were available.</p>
   </main>
 
   <footer id="contact">
     <h2>Contact</h2>
     <a href="mailto:AntonJohansson200x@gmail.com">AntonJohansson200x@gmail.com</a>
     <a href="https://www.linkedin.com/in/anton-leonard-johansson/">LinkedIn</a>
-    <a href="https://github.com/AntonStats">GitHub</a>
   </footer>
 </div>
 </body>
